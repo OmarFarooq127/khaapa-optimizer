@@ -1,0 +1,6 @@
+product_id,cost,price,demand,space,visible_rate
+chips,40,60,120,1,1
+biscuits,25,35,150,0.8,0.9
+juice,50,80,80,1.5,1
+soda,60,90,100,2,1
+chocolate,70,110,60,0.5,0.8
