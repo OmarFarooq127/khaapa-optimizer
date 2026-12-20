@@ -23,10 +23,15 @@ def execute(base, definitions, out):
         ps,sh=validate(ps,sh); report=run(ps,sh,SimpleNamespace())
         if report is None: raise RuntimeError(f'Scenario {path.stem} failed')
         reports[path.stem]=report; write(report,out/path.stem)
-    print('Scenario                 LP profit   Rounded profit')
+    print('Scenario                 LP profit   Recommended profit')
     for name,r in reports.items(): print(f"{name:<24} {r['lp_profit']:10.2f} {r['rounded_profit']:16.2f}")
     names=list(reports); fig,ax=plt.subplots(); ax.bar(names,[reports[n]['lp_profit'] for n in names]); ax.set_ylabel('Profit'); fig.tight_layout(); fig.savefig(out/'profit.png'); plt.close(fig)
     fig,ax=plt.subplots(); bottom=[0]*len(names)
     for i,p in enumerate(products):
-        vals=[reports[n]['products'][i]['order'] for n in names]; ax.bar(names,vals,bottom=bottom,label=p['product_id']); bottom=[a+b for a,b in zip(bottom,vals)]
+        vals = [
+            (report['rounded'] if 'pack_optimization' in report else report)['products'][i]['order']
+            for report in reports.values()
+        ]
+        ax.bar(names, vals, bottom=bottom, label=p['product_id'])
+        bottom = [a+b for a,b in zip(bottom, vals)]
     ax.set_ylabel('Units ordered'); ax.legend(); fig.tight_layout(); fig.savefig(out/'allocation.png'); plt.close(fig)

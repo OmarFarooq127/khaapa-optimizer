@@ -18,6 +18,16 @@ def validate(products, shop):
             except (KeyError, ValueError, TypeError): raise ValueError(f'{name}: invalid {key}') from None
             if not math.isfinite(value) or value < 0 or (key == 'space' and value == 0): raise ValueError(f'{name}: invalid {key}')
             q[key] = value
+        raw_pack_size = p.get('pack_size', 1)
+        if isinstance(raw_pack_size, str) and not raw_pack_size.strip():
+            raw_pack_size = 1
+        try:
+            pack_size = float(raw_pack_size)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f'{name}: pack_size must be a positive whole number') from None
+        if isinstance(raw_pack_size, bool) or not pack_size.is_integer() or not 1 <= pack_size < 2**53:
+            raise ValueError(f'{name}: pack_size must be a positive whole number')
+        q['pack_size'] = int(pack_size)
         if q['price'] < q['cost']: warnings.warn(f'{name}: price is below cost', stacklevel=2)
         cleaned.append(q)
     out = dict(shop)

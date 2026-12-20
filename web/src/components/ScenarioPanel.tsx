@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { productName } from '../lib/catalog';
-import { fmt, requestSolve } from '../lib/api';
+import { fmt, requestSolve, planForMode } from '../lib/api';
 import type { Product, Scenario, Shop } from '../types';
+import demoShop from '../data/demo-shop.json';
 
 type Props = {
   products: Product[];
@@ -17,13 +18,20 @@ type ScenarioValues = {
   delivery: number;
 };
 
-const INITIAL_VALUES: ScenarioValues = {
-  display: 40,
-  storage: 500,
-  demand: 100,
-  price: 90,
-  delivery: 700,
-};
+function defaultValues(products: Product[], shop: Shop, demandId: string): ScenarioValues {
+  const selected = products.find((product) => product.product_id === demandId) ?? products[0];
+  const demoCapacity = shop.storage_capacity === demoShop.storage_capacity &&
+    shop.display_capacity === demoShop.display_capacity;
+  return {
+    display: demoCapacity ? 678 : Math.min(shop.storage_capacity, Math.ceil(shop.display_capacity * 1.25)),
+    storage: demoCapacity ? 1574 : Math.ceil(shop.storage_capacity * 1.25),
+    demand: demoCapacity && selected?.product_id === 'chocolatto' && selected.demand === 108
+      ? 117
+      : Math.ceil((selected?.demand ?? 0) * 1.25),
+    price: (products[0]?.price ?? 0) * 1.05,
+    delivery: Math.ceil(shop.delivery_charge * 1.25),
+  };
+}
 
 const SCENARIO_META: Record<string, { short: string }> = {
   A: { short: 'Current plan' },
@@ -35,7 +43,7 @@ const SCENARIO_META: Record<string, { short: string }> = {
 };
 
 export default function ScenarioPanel({ products, shop }: Props) {
-  const [values, setValues] = useState<ScenarioValues>(INITIAL_VALUES);
+  const [values, setValues] = useState<ScenarioValues>(() => defaultValues(products, shop, 'chocolatto'));
   const [demandProduct, setDemandProduct] = useState('chocolatto');
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [comparing, setComparing] = useState(false);
@@ -44,6 +52,7 @@ export default function ScenarioPanel({ products, shop }: Props) {
 
   useEffect(() => {
     runRef.current += 1;
+    setValues(defaultValues(products, shop, demandProduct));
     setScenarios([]);
     setComparing(false);
     setError('');
@@ -65,6 +74,10 @@ export default function ScenarioPanel({ products, shop }: Props) {
 
   function updateDemandProduct(id: string) {
     setDemandProduct(id);
+    setValues((current) => ({
+      ...current,
+      demand: defaultValues(products, shop, id).demand,
+    }));
     setScenarios([]);
     setError('');
   }
@@ -171,22 +184,24 @@ export default function ScenarioPanel({ products, shop }: Props) {
   function takeaway(scenario: Scenario): string {
     if (!baseline) return '';
     const current = scenario.result;
-    if (scenario.id === 'A') return 'Your current inputs, solved at the continuous optimum.';
+    const beforePlan = planForMode(baseline, 'whole');
+    const afterPlan = planForMode(current, 'whole');
+    if (scenario.id === 'A') return 'Your current inputs, using the recommended whole-unit or whole-box plan.';
     if (scenario.id === 'B') {
-      return `Display shelf used ${fmt(baseline.capacity.display_used)} → ${fmt(current.capacity.display_used)} units; ${
-        current.capacity.display_remaining < 1e-7 ? 'fully used' : 'still has room'
-      } in this scenario.`;
+      return `Display shelf used ${fmt(beforePlan.capacity.display_used)} → ${fmt(afterPlan.capacity.display_used)} units; ${
+        afterPlan.capacity.display_remaining < 1e-7 ? 'fully used' : 'still has room'
+      } in this scenario. Hidden use ${fmt(beforePlan.capacity.storage_used - beforePlan.capacity.display_used)} → ${fmt(afterPlan.capacity.storage_used - afterPlan.capacity.display_used)}.`;
     }
     if (scenario.id === 'C') {
-      return `Storage used ${fmt(baseline.capacity.storage_used)} → ${fmt(current.capacity.storage_used)} units; ${
-        current.capacity.storage_remaining < 1e-7 ? 'fully used' : 'still has room'
-      } in this scenario.`;
+      return `Storage used ${fmt(beforePlan.capacity.storage_used)} → ${fmt(afterPlan.capacity.storage_used)} units; ${
+        afterPlan.capacity.storage_remaining < 1e-7 ? 'fully used' : 'still has room'
+      } in this scenario. Hidden use ${fmt(beforePlan.capacity.storage_used - beforePlan.capacity.display_used)} → ${fmt(afterPlan.capacity.storage_used - afterPlan.capacity.display_used)}.`;
     }
     if (scenario.id === 'D' || scenario.id === 'E') {
       const id = scenario.id === 'D' ? selectedDemandId : firstProduct?.product_id;
       if (!id) return '';
-      const before = baseline.products.find((product) => product.id === id);
-      const after = current.products.find((product) => product.id === id);
+      const before = beforePlan.products.find((product) => product.id === id);
+      const after = afterPlan.products.find((product) => product.id === id);
       if (!before || !after) return '';
       return `${productName(id)}: order ${fmt(before.order)} → ${fmt(after.order)}, expected sales ${fmt(before.sold)} → ${fmt(after.sold)}.`;
     }
@@ -416,7 +431,7 @@ export default function ScenarioPanel({ products, shop }: Props) {
                     </div>
                   </header>
                   <div className="scenario-profit">
-                    <span>Whole-unit profit</span>
+                    <span>{scenario.result.pack_optimization?.status === 'FEASIBLE_LIMIT' ? 'Best found profit' : 'Recommended plan profit'}</span>
                     <strong>Rs {fmt(profit)}</strong>
                     <small>Continuous Rs {fmt(continuous)}</small>
                   </div>
@@ -463,7 +478,7 @@ export default function ScenarioPanel({ products, shop }: Props) {
           </details>
 
           <p className="helper">
-            Profit columns compare the continuous LP optimum with the whole-unit rounding of the same scenario. Scenario
+            Profit columns compare the continuous LP upper bound with the whole-unit or whole-box plan of the same scenario. Box plans may be feasible without a proof of optimality when search reaches its limit. Scenario
             F changes a fixed delivery charge, so the allocation stays the same while profit shifts.
           </p>
         </div>

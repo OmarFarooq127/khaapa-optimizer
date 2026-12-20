@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Info, RefreshCw } from 'lucide-react';
 import type { Product, Shop, SolveResult, SolveStatus } from '../types';
+import { productName } from '../lib/catalog';
 import { fmt, money, planForMode } from '../lib/api';
 
 type Props = {
@@ -120,7 +121,7 @@ export default function OrderReceipt({
               aria-pressed={mode === 'whole'}
               onClick={() => onModeChange('whole')}
             >
-              Whole units
+              {result.pack_optimization ? 'Whole boxes' : 'Whole units'}
             </button>
             <button
               type="button"
@@ -128,23 +129,23 @@ export default function OrderReceipt({
               aria-pressed={mode === 'lp'}
               onClick={() => onModeChange('lp')}
             >
-              Exact LP
+              {result.pack_optimization ? 'Continuous LP' : 'Exact LP'}
             </button>
           </div>
 
           <div className={`receipt-profit${justUpdated ? ' just-updated' : ''}`}>
             <span className="receipt-profit-label">
-              {mode === 'whole' ? 'Expected profit · whole-unit plan' : 'Expected profit · continuous optimum'}
+              {mode === 'whole' ? `Expected profit · ${result.pack_optimization ? 'whole-box' : 'whole-unit'} plan` : 'Expected profit · continuous optimum'}
             </span>
             <strong className="receipt-profit-number">{money(profit)}</strong>
             <p className="receipt-profit-compare">
               {mode === 'whole' ? (
                 <>
-                  Continuous optimum {money(result.lp_profit)} · rounding gap {money(result.profit_gap)}
+                  Continuous optimum {money(result.lp_profit)} · LP gap {money(result.profit_gap)}
                 </>
               ) : (
                 <>
-                  Whole-unit plan {money(result.rounded_profit)} · rounding gap {money(result.profit_gap)}
+                  {result.pack_optimization ? 'Whole-box' : 'Whole-unit'} plan {money(result.rounded_profit)} · LP gap {money(result.profit_gap)}
                 </>
               )}
             </p>
@@ -164,7 +165,7 @@ export default function OrderReceipt({
               <dd>− {money(plan.summary.delivery)}</dd>
             </div>
             <div className="receipt-total">
-              <dt>{mode === 'whole' ? 'Whole-unit profit' : 'Continuous profit'}</dt>
+              <dt>{mode === 'whole' ? (result.pack_optimization ? 'Whole-box profit' : 'Whole-unit profit') : 'Continuous profit'}</dt>
               <dd>{money(plan.summary.profit)}</dd>
             </div>
           </dl>
@@ -204,6 +205,41 @@ export default function OrderReceipt({
             </div>
           </div>
 
+          <details className="space-value" open>
+            <summary>Pick list · displayed and stored</summary>
+            {plan.products.some((item) => item.order > 0) ? (
+              <div className="table-scroll pick-list">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Product</th>
+                      <th scope="col">Display</th>
+                      <th scope="col">Hidden</th>
+                      <th scope="col">Order</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {plan.products.filter((item) => item.order > 0).map((item) => (
+                      <tr key={item.id}>
+                        <th scope="row">{productName(item.id)}</th>
+                        <td>{fmt(mode === 'whole' && item.visible_packs !== undefined ? item.visible_packs : item.visible)}</td>
+                        <td>{fmt(mode === 'whole' && item.hidden_packs !== undefined ? item.hidden_packs : item.hidden)}</td>
+                        <td>{fmt(mode === 'whole' && item.order_packs !== undefined ? item.order_packs : item.order)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="helper">
+                  {mode === 'whole' && result.pack_optimization
+                    ? 'Counts are packs. A single item counts as one pack.'
+                    : 'Counts are units.'}
+                </p>
+              </div>
+            ) : (
+              <p className="helper">This plan recommends no stock to order.</p>
+            )}
+          </details>
+
           <details className="space-value">
             <summary>What is extra space worth?</summary>
             <div className="space-value-body">
@@ -235,8 +271,14 @@ export default function OrderReceipt({
             <p>
               <Info size={14} aria-hidden="true" />
               <span>
-                Whole units are rounded down from the continuous solution, so they’re feasible but not guaranteed to be
-                the best integer order. Delivery is charged once.
+                {result.pack_optimization ? (
+                  <>
+                    {result.pack_optimization.status === 'OPTIMAL' ? 'The whole-box plan is optimal.' : 'Search reached its limit; this whole-box plan is feasible but optimality is not proven.'}
+                    {' '}Best plan {money(result.rounded_profit)}; upper bound {money(result.pack_optimization.upper_bound_profit)} after {result.pack_optimization.nodes} search nodes. Expected sales can be fractional.
+                  </>
+                ) : (
+                  <>Whole units are rounded down from the continuous solution, so they’re feasible but not guaranteed to be the best integer order.</>
+                )} {' '}Delivery is charged once.
               </span>
             </p>
           </div>

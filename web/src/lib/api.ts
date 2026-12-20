@@ -56,7 +56,8 @@ export function validateDraft(products: Product[], shop: Shop): string | null {
       }
       if (value < 0) return `${name}: ${label} can't be negative.`;
     }
-    if (product.space <= 0) return `${name}: space per unit must be greater than zero.`;
+    if (!Number.isSafeInteger(product.pack_size ?? 1) || (product.pack_size ?? 1) <= 0) return `${name}: items per box must be a positive whole number.`;
+    if (product.space <= 0) return `${name}: space per box must be greater than zero.`;
   }
   const shopFields: [keyof Shop, string][] = [
     ['storage_capacity', 'total storage'],
@@ -152,7 +153,10 @@ export function parseProductsCSV(text: string): Product[] {
       }
       return [key, Number(raw)];
     });
-    return Object.fromEntries(entries) as Product;
+    const rawPack = row[header.indexOf('pack_size')]?.trim() ?? '';
+    const pack = rawPack === '' ? 1 : Number(rawPack);
+    if (!Number.isSafeInteger(pack) || pack <= 0) throw new Error('Items per box must be a positive whole number.');
+    return { ...Object.fromEntries(entries), pack_size: pack } as Product;
   });
   if (!data.length) throw new Error('Products CSV has no product rows.');
   if (data.some((product) => !product.product_id)) throw new Error('Every product row needs a product_id.');

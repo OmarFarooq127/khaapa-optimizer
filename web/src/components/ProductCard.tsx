@@ -40,10 +40,11 @@ export default function ProductCard({ product, result, mode, busy, needsFix, sta
         <div className="product-topline">
           <div className="product-titles">
             <h3 id={`product-${product.product_id}`}>{name}</h3>
-            <p className="product-facts" aria-label={`Cost Rs ${fmt(product.cost)}, expected demand ${fmt(product.demand)}, space per unit ${fmt(product.space)}, sell-through ${fmt(product.visible_rate)}`}>
+            <p className="product-facts" aria-label={`Cost Rs ${fmt(product.cost)}, expected demand ${fmt(product.demand)}, space per ${(product.pack_size ?? 1) > 1 ? 'box' : 'item'} ${fmt(product.space)}, sell-through ${fmt(product.visible_rate)}`}>
               <span>Cost Rs {fmt(product.cost)}</span>
               <span>Demand {fmt(product.demand)}</span>
-              <span>Space {fmt(product.space)}</span>
+              <span>Space per {(product.pack_size ?? 1) > 1 ? 'box' : 'item'} {fmt(product.space)}</span>
+              {(product.pack_size ?? 1) > 1 && <span>{product.pack_size} items per box</span>}
               <span>Sell-through {fmt(product.visible_rate)}</span>
             </p>
           </div>
@@ -64,7 +65,7 @@ export default function ProductCard({ product, result, mode, busy, needsFix, sta
                 <div className="order-headline">
                   <span className="order-caption">{mode === 'whole' ? 'Order this week' : 'Exact LP order'}</span>
                   <span className="order-count">
-                    <strong>{fmt(plan.order)}</strong> units
+                    <strong>{fmt(plan.order)}</strong> items{(plan.pack_size ?? product.pack_size ?? 1) > 1 && plan.order_packs !== undefined && ` · ${fmt(plan.order_packs)} boxes`}
                   </span>
                 </div>
                 <div
@@ -78,11 +79,11 @@ export default function ProductCard({ product, result, mode, busy, needsFix, sta
                 <dl className="split-stats">
                   <div>
                     <dt>On display</dt>
-                    <dd>{fmt(plan.visible)}</dd>
+                    <dd>{fmt(plan.visible)} items{plan.visible_packs !== undefined && (plan.pack_size ?? 1) > 1 && ` · ${fmt(plan.visible_packs)} boxes`}</dd>
                   </div>
                   <div>
                     <dt>In back</dt>
-                    <dd>{fmt(plan.hidden)}</dd>
+                    <dd>{fmt(plan.hidden)} items{plan.hidden_packs !== undefined && (plan.pack_size ?? 1) > 1 && ` · ${fmt(plan.hidden_packs)} boxes`}</dd>
                   </div>
                   <div>
                     <dt>Exp. sold</dt>
@@ -111,7 +112,7 @@ export default function ProductCard({ product, result, mode, busy, needsFix, sta
 
         <div className="product-footer">
           <span className="product-sellthrough">
-            {mode === 'whole' ? 'Whole units · rounded down' : 'Continuous values · exact LP'}
+            {mode === 'whole' ? result?.pack_optimization ? (result.pack_optimization.status === 'OPTIMAL' ? 'Whole boxes · optimal' : 'Whole boxes · feasible search limit') : 'Whole units · rounded down' : 'Continuous values · exact LP'}
           </span>
           <button type="button" className="edit-button" onClick={onEdit} aria-label={`Edit values for ${name}`}>
             <Pencil size={14} strokeWidth={2.2} />

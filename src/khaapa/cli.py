@@ -5,11 +5,14 @@ from .io import load, validate
 from .model import build
 from .simplex import solve
 from .report import make_report, show, write
+from .pack_solver import solve_packs
 
 def run(products,shop, args):
     c,A,b=build(products,shop); result=solve(c,A,b,trace=getattr(args,'trace',False),dump_tableaus=getattr(args,'dump_tableaus',False))
     if result.status != 'OPTIMAL': print(result.status); return None
-    report=make_report(products,shop,result)
+    boxed = any(p.get('pack_size', 1) > 1 for p in products)
+    pack_result = solve_packs(c, A, b, result) if boxed else None
+    report=make_report(products,shop,result,pack_result=pack_result)
     if result.trace: report['trace']=result.trace
     if result.tableaus: report['tableaus']=result.tableaus
     return report

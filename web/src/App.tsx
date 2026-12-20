@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { FlaskConical, Store } from 'lucide-react';
+import demoProducts from './data/demo-products.json';
+import demoShop from './data/demo-shop.json';
 import logoUrl from './assets/khaapa-logo.png';
 import Planner from './components/Planner';
 import ModelLab from './components/ModelLab';
 import ProductEditor, { type EditorState } from './components/ProductEditor';
 import CatalogPicker from './components/CatalogPicker';
 import {
-  SAMPLE_PRODUCTS,
   SAMPLE_SHOP,
   defaultProductFor,
   type CatalogItem,
@@ -23,13 +24,14 @@ import type { PlanMode, Product, Shop, SolveResult, SolveStatus } from './types'
 type View = 'planner' | 'lab';
 
 const STORAGE_KEY = 'khaapa-inputs-v2';
+const MODEL_SECTIONS = new Set(['#model', '#simplex', '#whole-packs', '#validation']);
 
 type SavedData = { products: Product[]; shop: Shop };
 
 function sampleData(): SavedData {
   return {
-    products: SAMPLE_PRODUCTS.map((product) => ({ ...product })),
-    shop: { ...SAMPLE_SHOP },
+    products: demoProducts.map((product) => ({ ...product })),
+    shop: { ...demoShop },
   };
 }
 
@@ -53,6 +55,7 @@ function readSaved(): SavedData | null {
         price: finiteNumber(item.price),
         demand: finiteNumber(item.demand),
         space: finiteNumber(item.space),
+        pack_size: item.pack_size === undefined ? 1 : finiteNumber(item.pack_size),
         visible_rate: finiteNumber(item.visible_rate),
       };
     });
@@ -75,11 +78,13 @@ function readSaved(): SavedData | null {
 }
 
 function readView(): View {
-  return window.location.hash === '#model-lab' ? 'lab' : 'planner';
+  const hash = window.location.hash;
+  return hash === '#model-lab' || MODEL_SECTIONS.has(hash) ? 'lab' : 'planner';
 }
 
 export default function App() {
-  const [initial] = useState<SavedData>(() => readSaved() ?? sampleData());
+  const [demoSession] = useState(() => new URLSearchParams(window.location.search).get('demo') === '1');
+  const [initial] = useState<SavedData>(() => demoSession ? sampleData() : readSaved() ?? sampleData());
   const [products, setProducts] = useState<Product[]>(initial.products);
   const [shop, setShop] = useState<Shop>(initial.shop);
   const [result, setResult] = useState<SolveResult | null>(null);
@@ -94,13 +99,13 @@ export default function App() {
 
   useEffect(() => {
     try {
-      if (validateDraft(products, shop) === null) {
+      if (!demoSession && validateDraft(products, shop) === null) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ products, shop }));
       }
     } catch {
       // Storage may be unavailable in private browsing.
     }
-  }, [products, shop]);
+  }, [products, shop, demoSession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,6 +149,13 @@ export default function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (view === 'lab' && MODEL_SECTIONS.has(hash)) {
+      document.getElementById(hash.slice(1))?.scrollIntoView();
+    }
+  }, [view]);
 
   function changeView(next: View) {
     setView(next);
@@ -196,8 +208,8 @@ export default function App() {
   }
 
   function loadSample() {
-    setProducts(SAMPLE_PRODUCTS.map((product) => ({ ...product })));
-    setShop({ ...SAMPLE_SHOP });
+    setProducts(demoProducts.map((product) => ({ ...product })));
+    setShop({ ...demoShop });
     setImportError('');
     setEditor(null);
   }
@@ -284,6 +296,7 @@ export default function App() {
 
       {view === 'planner' ? (
         <Planner
+          demoSession={demoSession}
           products={products}
           shop={shop}
           result={result}

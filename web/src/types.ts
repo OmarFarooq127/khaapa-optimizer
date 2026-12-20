@@ -4,6 +4,7 @@ export type Product = {
   price: number;
   demand: number;
   space: number;
+  pack_size?: number;
   visible_rate: number;
 };
 
@@ -17,6 +18,10 @@ export type Shop = {
 
 export type PlanProduct = {
   id: string;
+  pack_size?: number;
+  order_packs?: number;
+  visible_packs?: number;
+  hidden_packs?: number;
   order: number;
   visible: number;
   hidden: number;
@@ -48,6 +53,7 @@ export type Plan = {
 
 export type SolveResult = {
   status: string;
+  pack_optimization?: { status: 'OPTIMAL' | 'FEASIBLE_LIMIT'; nodes: number; upper_bound_profit: number };
   iterations: number;
   lp_profit: number;
   rounded_profit: number;

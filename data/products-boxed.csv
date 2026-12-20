@@ -1,0 +1,3 @@
+product_id,cost,price,demand,space,visible_rate,pack_size
+slice-juice,50,80,80,2,1,1
+chocolatto,70,110,60,10,0.8,9

@@ -3069,3 +3069,21 @@ select {
     scroll-behavior: auto !important;
   }
 }
+
+.intro-jumps { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+.intro-jumps a { color: inherit; font-weight: 700; text-underline-offset: 0.2em; }
+.demo-notice { font-weight: 700; }
+#order-ticket, #what-if { scroll-margin-top: 6rem; }
+.pick-list .data-table { min-width: 0; width: 100%; }
+.pick-list .data-table th, .pick-list .data-table td { padding: 0.5rem 0.35rem; }
+
+#shop-inputs, #order-ticket, #what-if { scroll-margin-top: 6rem; }
+
+.lab-jumps { margin: 1.5rem 0; }
+#model, #simplex, #whole-packs, #validation { scroll-margin-top: 6rem; }
+.lab-card[id] { scroll-margin-top: 6rem; }
+.trace-table-wrap { overflow-x: auto; margin: 1.25rem 0; }
+.trace-table { width: 100%; border-collapse: collapse; text-align: left; }
+.trace-table caption { text-align: left; font-weight: 700; padding-bottom: .75rem; }
+.trace-table th, .trace-table td { padding: .75rem; border-bottom: 1px solid #dfd3d5; vertical-align: top; }
+.trace-table thead { background: #f4ebeb; }

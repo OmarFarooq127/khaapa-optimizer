@@ -27,6 +27,7 @@ function draftFrom(product: Product): Draft {
     price: val(product.price),
     demand: val(product.demand),
     space: val(product.space),
+    pack_size: val(product.pack_size ?? 1),
     visible_rate: val(product.visible_rate),
   };
 }
@@ -36,7 +37,8 @@ function numericFields(): [Exclude<keyof Product, 'product_id'>, string, string]
     ['cost', 'Cost per unit', 'Rs'],
     ['price', 'Selling price', 'Rs'],
     ['demand', 'Expected demand', 'units'],
-    ['space', 'Space per unit', 'space units'],
+    ['pack_size', 'Items per box', 'items'],
+    ['space', 'Space per box', 'space units'],
     ['visible_rate', 'On-shelf sell-through', '0–1+'],
   ];
 }
@@ -86,8 +88,12 @@ export default function ProductEditor({ target, otherIds, onClose, onSave, onDel
         setError(`${label} can’t be negative.`);
         return;
       }
+      if (key === 'pack_size' && (!Number.isSafeInteger(parsed) || parsed <= 0)) {
+        setError('Items per box must be a positive whole number.');
+        return;
+      }
       if (key === 'space' && parsed <= 0) {
-        setError('Space per unit must be greater than zero.');
+        setError('Space per box must be greater than zero.');
         return;
       }
       next[key] = parsed;
@@ -173,7 +179,7 @@ export default function ProductEditor({ target, otherIds, onClose, onSave, onDel
             <Info size={15} aria-hidden="true" />
             <p>
               <strong>Sell-through</strong> is how many units sell per unit on the shelf (1 = one-for-one). Demand is the
-              most you expect to sell this week. Space is measured in the same units as your shop storage.
+              most you expect to sell this week. Use 1 item per box for individually handled products. Space is the footprint of one box, in the same units as shop storage. Cost, price and demand are per item.
             </p>
           </div>
 

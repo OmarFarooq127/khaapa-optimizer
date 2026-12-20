@@ -2,6 +2,7 @@
 from fastapi import HTTPException
 import pytest
 from khaapa.api import solve_plan, simplex_demo
+from khaapa.report import write
 
 
 def test_api_solves_and_rejects_bad_capacity():
@@ -32,3 +33,29 @@ def test_simplex_demo_trace_and_hand_solution():
     assert result['solution'] == pytest.approx({'sold': 10, 'visible': 10, 'hidden': 0})
     assert result['objective'] == pytest.approx(30)
     assert result['profit'] == pytest.approx(29)
+
+
+def test_boxed_order_uses_full_footprints_and_exports_whole_packs(tmp_path):
+    payload = {
+        'products': [
+            {'product_id': 'chocolatto', 'pack_size': 9, 'space': 10,
+             'cost': 70, 'price': 110, 'demand': 60, 'visible_rate': 0.8},
+            {'product_id': 'juice', 'space': 2, 'cost': 50, 'price': 80,
+             'demand': 80, 'visible_rate': 1},
+        ],
+        'shop': {'storage_capacity': 300, 'display_capacity': 75, 'delivery_charge': 500},
+    }
+    result = solve_plan(payload)
+    # Chocolate earns Rs 162 per box on display. The remaining five space
+    # units after seven boxes can fit two juices at Rs 30 contribution each.
+    assert result['pack_optimization']['status'] == 'OPTIMAL'
+    assert result['rounded_profit'] == pytest.approx(694)
+    assert result['lp_profit'] == pytest.approx(715)
+    assert result['products'][0]['visible_packs'] == pytest.approx(7.5)
+    chocolate, juice = result['rounded']['products']
+    assert (chocolate['visible_packs'], chocolate['hidden_packs'], chocolate['order']) == (7, 0, 63)
+    assert chocolate['sold'] == pytest.approx(50.4)
+    assert juice['visible_packs'] == 2
+    assert result['rounded']['capacity']['display_used'] == pytest.approx(74)
+    write(result, tmp_path)
+    assert (tmp_path / 'plan.csv').read_text().splitlines()[1].startswith('chocolatto,63.0,63.0,0.0,')

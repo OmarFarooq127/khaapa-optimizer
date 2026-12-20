@@ -6,6 +6,7 @@ import ScenarioPanel from './ScenarioPanel';
 import type { PlanMode, Product, Shop, SolveResult, SolveStatus } from '../types';
 
 type Props = {
+  demoSession: boolean;
   products: Product[];
   shop: Shop;
   result: SolveResult | null;
@@ -39,6 +40,7 @@ function displayShopValue(key: keyof Shop, value: number): string {
 }
 
 export default function Planner({
+  demoSession,
   products,
   shop,
   result,
@@ -79,6 +81,12 @@ export default function Planner({
             Tell Khaapa what you’re stocking and how much room you have. We’ll work out what to order, what goes on the
             shelf, and what stays in the back — while keeping an eye on profit.
           </p>
+          <nav className="intro-jumps" aria-label="Jump to results">
+            <a href="#shop-inputs">1. Set shop inputs</a>
+            <a href="#order-ticket">2. Read the order ticket</a>
+            <a href="#what-if">3. Compare scenarios</a>
+          </nav>
+          {demoSession && <p className="demo-notice">Demo session · Changes here do not overwrite your saved plan.</p>}
         </div>
         <aside className="counter-note" aria-label="Good to know about this planner">
           <span className="counter-note-stamp">Good to know</span>
@@ -89,7 +97,7 @@ export default function Planner({
 
       <div className="workspace-grid">
         <div className="shelf-column">
-          <section className="shop-card" aria-labelledby="shop-title">
+          <section id="shop-inputs" className="shop-card" aria-labelledby="shop-title">
             <div className="shop-head">
               <div>
                 <h2 id="shop-title">Your shop this week</h2>
@@ -122,8 +130,8 @@ export default function Planner({
               ))}
             </div>
             <p className="helper">
-              Off-shelf sales is the factor for stock kept out of display: 1/3 means it sells a third as fast. Storage and
-              display capacities use the same space units as each product’s space per unit.
+              Example: a Chocolatto box has 9 items and takes 10 space units. Expected sales are separate from the boxes you purchase. Off-shelf sales is the factor for stock kept out of display: 1/3 means it sells a third as fast. Storage and
+              display capacities use the same space units as each product’s space per box.
             </p>
           </section>
 
@@ -153,7 +161,7 @@ export default function Planner({
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={onLoadSample}>
                   <RotateCcw size={15} aria-hidden="true" />
-                  Load sample
+                  Load demo
                 </button>
                 <input
                   ref={csvRef}
@@ -182,7 +190,9 @@ export default function Planner({
 
             <p className="save-note">
               <Check size={13} strokeWidth={2.4} aria-hidden="true" />
-              Inputs save in this browser. Sample numbers are illustrative — swap in your real shop data anytime.
+              {demoSession
+                ? 'Demo inputs are illustrative and reset when you reload.'
+                : 'Inputs save in this browser. Replace the illustrative values with your shop data.'}
             </p>
 
             {importError && (
@@ -223,7 +233,7 @@ export default function Planner({
                   </button>
                   <button type="button" className="btn btn-ghost" onClick={onLoadSample}>
                     <RotateCcw size={15} aria-hidden="true" />
-                    Load sample
+                    Load demo
                   </button>
                 </div>
               </div>
@@ -231,7 +241,7 @@ export default function Planner({
           </section>
         </div>
 
-        <aside className="receipt-column" aria-label="Order summary">
+        <aside id="order-ticket" className="receipt-column" aria-label="Order summary">
           <OrderReceipt
             result={result}
             status={status}
