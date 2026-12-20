@@ -35,4 +35,4 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Sample values are illustrative; replace them with your shop's data. The whole-unit plan is rounded down from the continuous optimum and is not an exact integer optimum.
+Open http://localhost:5173 for the shop planner, or http://localhost:5173/#model-lab for the LP model and Simplex step-through. Sample values are illustrative; replace them with your shop's data. The whole-unit plan is rounded down from the continuous optimum and is not an exact integer optimum.

@@ -20,7 +20,7 @@ Help NUST Khaapa choose product order quantities and split units between display
 
 ## Positioning
 
-The optimization is solved by this project's custom Simplex implementation, with delivery cost and visibility-limited expected sales represented explicitly.
+The optimization is solved by this project's custom Simplex implementation, with delivery cost and visibility-limited expected sales represented explicitly. The shop planner presents this in seller language; the secondary Model lab exposes the LP formulation and a Simplex tableau step-through for presenters and technical reviewers.
 
 ## Operating Context
 
@@ -32,7 +32,7 @@ Keep the Python solver as the calculation source. Display capacity is included i
 
 ## Evidence on Hand
 
-`Spec.md` contains the mathematical model and acceptance criteria. `data/` and `scenarios/` contain illustrative inputs. No brand assets or measured shop data are present.
+`Spec.md` contains the mathematical model and acceptance criteria. `data/` and `scenarios/` contain illustrative inputs. Brand and product assets live in `products.png` (24-product catalog sheet) and `Pasted image.png` (official Khaapa logo); processed web copies are under `web/src/assets/`. Shop inputs remain illustrative; no measured shop data is present.
 
 ## Product Principles
 
