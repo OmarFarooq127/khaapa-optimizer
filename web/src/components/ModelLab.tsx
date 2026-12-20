@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { fmt, requestSimplexDemo } from '../lib/api';
-import type { Shop, SimplexDemoData, SolveResult } from '../types';
+import type { SimplexDemoData } from '../types';
+import type { DailyResult } from './DailyPlanner';
 
 type Props = {
-  result: SolveResult | null;
-  shop: Shop;
+  dailyResult: DailyResult | null;
 };
 
 function ExampleDetails({ data }: { data: SimplexDemoData }) {
@@ -167,138 +167,49 @@ function SimplexDemo() {
   );
 }
 
-export default function ModelLab({ result, shop }: Props) {
+export default function ModelLab({ dailyResult }: Props) {
+  const options = dailyResult?.options ?? [];
+  let suffix = dailyResult?.no_order.value ?? 0;
+  const steps = [...options].reverse().map(option => {
+    suffix = Math.max(suffix, option.value);
+    return { ...option, best: suffix };
+  }).reverse();
   return (
-    <main className="lab" id="main">
+    <main className="lab">
       <section className="lab-hero">
-        <div>
-          <h1>The math behind your order.</h1>
-          <p>
-            See how shop rules become equations, how Simplex finds a profit bound, and how branch and bound turns it
-            into an order in whole packs.
-          </p>
-        </div>
-        <aside className="lab-formula-slip" aria-label="Profit identity">
-          <span>What the solver maximises</span>
-          <code>profit = sales revenue − stock purchases − delivery</code>
-        </aside>
+        <div><h1>From sales history to a daily decision.</h1><p>Follow the seven-day projection from forecast through shelf allocation and the choice of when to buy.</p></div>
+        <aside className="lab-formula-slip"><span>Projected value</span><code>sales revenue − purchase cost − delivery</code></aside>
       </section>
-
       <nav className="intro-jumps lab-jumps" aria-label="Model Lab sections">
-        <a href="#model">Shop rules</a>
-        <a href="#simplex">Simplex</a>
-        <a href="#whole-packs">Whole packs</a>
-        <a href="#validation">Validation</a>
+        <a href="#model">Daily model</a><a href="#lab-timing">Timing comparison</a><a href="#simplex">Simplex</a><a href="#whole-packs">Weekly sandbox</a><a href="#validation">Assumptions</a>
       </nav>
-
-      <section id="model" className="lab-card" aria-labelledby="lab-model-title">
-        <h2 id="lab-model-title">The linear programming model</h2>
-        <p>
-          For each product <em>i</em>, let <em>s</em>
-          <sub>i</sub> be expected items sold, <em>v</em><sub>i</sub> packs on display, and <em>h</em><sub>i</sub> packs in
-          hidden storage. Let <em>q</em><sub>i</sub> be the number of items per pack and <em>B</em><sub>i</sub> its
-          footprint. Items ordered equal <code>qᵢ(vᵢ + hᵢ)</code>.
-        </p>
-        <div className="equation-block">
-          <span>Maximize profit</span>
-          <code>Σ (priceᵢ · sᵢ − costᵢ · qᵢ(vᵢ + hᵢ)) − delivery</code>
-        </div>
-        <p>Subtract the cost of every item ordered and one delivery from expected sales revenue.</p>
-        <ul className="constraint-list">
-          <li>
-            <strong>Demand:</strong> <code>sᵢ ≤ demandᵢ</code>
-          </li>
-          <li>
-            <strong>Availability:</strong> <code>sᵢ ≤ qᵢ(vᵢ + hᵢ)</code>
-          </li>
-          <li>
-            <strong>Visibility:</strong> <code>sᵢ ≤ sell-throughᵢ × qᵢ(vᵢ + hidden sales factor × hᵢ)</code>
-          </li>
-          <li>
-            <strong>Total storage:</strong> <code>Σ Bᵢ(vᵢ + hᵢ) ≤ storage capacity</code>
-          </li>
-          <li>
-            <strong>Display:</strong> <code>Σ Bᵢvᵢ ≤ display capacity</code>
-          </li>
-        </ul>
-        <p>
-          With boxed products, the order ticket requires whole counts for <code>vᵢ</code> and <code>hᵢ</code>. Branch and
-          bound uses continuous Simplex solutions as profit bounds while it searches for a feasible arrangement.
-          Expected sales can still be fractional.
-        </p>
-        <p>
-          The model assumes known inputs for one period and one fixed delivery. Display space is part of total storage.
-          The LP permits fractional packs.
-        </p>
-        <p className="process-line">
-          Shop inputs → Simplex bound → whole-pack search → order ticket.
-        </p>
+      <section id="model" className="lab-card">
+        <h2>1. Forecast, stock, then allocation</h2>
+        <p>For each product and weekday, average observed sales from the last 12 weeks when the item was in stock. Stockout observations are excluded; zero sales on an in-stock day count. If a weekday has no observations, use the product’s overall in-stock average; without history the forecast is unavailable and zero is used only for simulation.</p>
+        <div className="equation-block"><span>Forecast for product i on weekday w</span><code>D<sub>it</sub> = rounded mean of eligible sales for product i on weekday t</code></div>
+        <p>Start with opening items and add confirmed deliveries before sales. A candidate new delivery also arrives before sales, after its lead time. The buy LP allocates remaining storage across products to maximise projected sales value less purchase cost, subject to shortage and space limits.</p>
+        <div className="equation-block"><span>Buy LP: maximise covered shortage value less purchase cost</span><code>max Σᵢ (rᵢ zᵢ − cᵢ qᵢ yᵢ)</code><code>Σᵢ Bᵢ yᵢ ≤ L − Wₐ</code><code>0 ≤ zᵢ ≤ min(shortageᵢ, qᵢ yᵢ); yᵢ ≥ 0</code></div>
+        <p>yᵢ is packs bought, zᵢ shortage covered in items, qᵢ items per pack, Bᵢ pack footprint, rᵢ price per item and cᵢ cost per item. L is total capacity and Wₐ is occupied space at arrival.</p>
+        <div className="equation-block"><span>Shelf LP: maximise projected sales revenue</span><code>max Σᵢ rᵢ sᵢₜ</code><code>Σᵢ Bᵢ(xᵢ + oᵢ) ≤ V</code><code>Qᵢ = qᵢ xᵢ + mᵢ oᵢ</code><code>0 ≤ sᵢₜ ≤ min(Dᵢₜ, Iᵢₜ, aᵢ[ρ Iᵢₜ + (1 − ρ)Qᵢ])</code><code>0 ≤ xᵢ ≤ fᵢ; 0 ≤ oᵢ ≤ availability of an open pack</code></div>
+        <p>Dᵢₜ is forecast demand, Iᵢₜ available stock, sᵢₜ sales, aᵢ on-display sell-through and ρ the hidden-stock sales factor. xᵢ and oᵢ are displayed full and open packs, fᵢ full packs available, mᵢ items in an open pack, Qᵢ displayed items and V the shelf limit. The three sales caps are demand, stock and visibility.</p>
+        <p>Each day a shelf LP allocates display space to maximise sales revenue, subject to available cartons, demand and the visibility sales cap. Fractional LP solutions are rounded and completed greedily; projected sales are whole items. Forecasts describe demand; purchase packs and shelf positions are decisions.</p>
       </section>
-
-      <section id="simplex" className="lab-card" aria-labelledby="lab-simplex-title">
-        <h2 id="lab-simplex-title">Simplex step-through</h2>
-        <p>
-          Follow the illustrative example from the initial tableau to the optimum. This example is separate from the
-          editable shop planner.
-        </p>
-        <SimplexDemo />
+      <section id="lab-timing" className="lab-card">
+        <h2>2. Wait or commit</h2>
+        <p>Compare each feasible order date with waiting. The terminal alternative is no new order. Jₖ is the projected value of committing at date k, J∅ is the no-buy value, and Mₖ is the best value from date k onward. The API chooses the recommendation; the table shows the backward best value among that date and later choices.</p>
+        <div className="equation-block"><span>Backward recurrence</span><code>Mₖ = max(Jₖ, Mₖ₊₁); terminal value = J<sub>∅</sub></code></div>
+        {dailyResult ? <>
+          <p><strong>Recommendation</strong> {dailyResult.recommendation.order_day === null ? 'No new buy' : dailyResult.recommendation.order_day === 0 ? 'Order now' : `Schedule order for ${dailyResult.forecast.dates[dailyResult.recommendation.order_day]}`}. Projected value Rs {fmt(dailyResult.recommendation.value)}.</p>
+          <div className="table-scroll"><table className="data-table"><thead><tr><th>Order date</th><th>Arrival</th><th>Commit value</th><th>Best from here</th><th>Decision</th></tr></thead><tbody>
+            {steps.map(o => <tr key={o.order_day}><th scope="row">{dailyResult.forecast.dates[o.order_day]}</th><td>{dailyResult.forecast.dates[o.arrival_day]}</td><td>Rs {fmt(o.value)}</td><td>Rs {fmt(o.best)}</td><td>{dailyResult.recommendation.order_day === o.order_day ? 'Selected' : '—'}</td></tr>)}
+            <tr><th scope="row">No new buy</th><td>—</td><td>Rs {fmt(dailyResult.no_order.value)}</td><td>Rs {fmt(dailyResult.no_order.value)}</td><td>{dailyResult.recommendation.order_day === null ? 'Selected' : '—'}</td></tr>
+          </tbody></table></div>
+          <p>Each row shows projected revenue after new purchase and delivery spending across all seven days. The order date is when to place the order; the arrival date is when stock becomes available.</p>
+        </> : <p className="current-plan-note">Run the daily planner to see its live dates, values and recommendation here.</p>}
       </section>
-
-      <section id="whole-packs" className="lab-card" aria-labelledby="whole-packs-title">
-        <h2 id="whole-packs-title">Branch and bound: one pack example</h2>
-        <p>
-          One pack has 3 items and takes 4 space units. Total and display capacity are each 10. Demand is 10 items.
-          Each item sells for Rs 5 and costs Rs 2. The visible rate is 1, the hidden factor is 1/3, and delivery costs Rs 1.
-        </p>
-        <div className="trace-table-wrap">
-          <table className="trace-table">
-            <caption>Search trace · profit before delivery</caption>
-            <thead><tr><th scope="col">Bound on packs</th><th scope="col">Result</th><th scope="col">Profit</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Root: fractional</th><td>2.5 display packs</td><td>Rs 22.50 upper bound</td></tr>
-              <tr><th scope="row">At most 2</th><td>2 packs fit</td><td>Rs 18</td></tr>
-              <tr><th scope="row">At least 3</th><td>Cannot fit</td><td>—</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>Order 2 packs. After the Rs 1 delivery charge, profit is Rs 17.</p>
-      </section>
-
-      <section className="lab-card" aria-labelledby="complexity-title">
-        <h2 id="complexity-title">Complexity</h2>
-        <p>For n products, the root has p = 3n structural variables and 3n + 2 rows. Let m be the actual number of rows.</p>
-        <div className="equation-block"><span>One dense tableau pivot</span><code>O(m(p + m))</code></div>
-        <p>
-          Total work depends on the pivots per node and how many nodes the search visits. The worst case is combinatorial.
-          If the search reaches its limit, the result includes the best feasible plan found and a profit upper bound.
-        </p>
-      </section>
-
-      <section id="validation" className="lab-card" aria-labelledby="lab-validation-title">
-        <h2 id="lab-validation-title">Validation and limitations</h2>
-        <p>
-          The test suite compares 120 random instances (seed 123) against SciPy HiGHS, checking optimal status and
-          objective agreement with relative and absolute tolerance 10⁻⁶. It also checks delivery cost invariance and a
-          hand-derived example. See <a href="https://github.com/scipy/scipy">SciPy</a> and the project’s{' '}
-          <code>tests/test_core.py</code>.
-        </p>
-        <p>
-          Separately, each successful report checks both plans for nonnegativity, demand, ordered quantity and visibility
-          sales caps, and total and display capacities. The packaged model certifies an optimum when it closes the gap
-          to the remaining upper bound. The shop still needs measured inputs for the plan to reflect its actual week.
-        </p>
-        {result ? (
-          <p className="current-plan-note">
-            <strong>Current plan:</strong> storage used {fmt(result.rounded.capacity.storage_used)} of{' '}
-            {fmt(shop.storage_capacity)}; display used {fmt(result.rounded.capacity.display_used)} of{' '}
-            {fmt(shop.display_capacity)}. LP gap: Rs {fmt(result.profit_gap)}.
-          </p>
-        ) : (
-          <p className="current-plan-note">
-            Run the planner on the shop side to inspect capacity use and the LP gap for your inputs.
-          </p>
-        )}
-      </section>
+      <section id="simplex" className="lab-card"><h2>Simplex step-through</h2><p>This separate worked toy illustrates two pivots; it is not the live daily allocation.</p><SimplexDemo /></section>
+      <section id="whole-packs" className="lab-card"><h2>Weekly sandbox</h2><p>The weekly sandbox preserves the earlier empty-shop experiment, using LP bounds and branch-and-bound whole-pack search.</p><a href="#weekly">Explore the weekly planner</a></section>
+      <section id="validation" className="lab-card"><h2>Assumptions and complexity</h2><p>The horizon H is seven days. The planner evaluates a no-order projection and up to H candidate arrival dates; each projection runs H daily shelf LPs and at most one buy LP. This is O(H²) LP calls across projections and O(H) backward comparisons. Runtime per LP depends on product count and Simplex pivots, with additional greedy allocation; it is not a guarantee of a globally optimal whole-pack plan.</p><p>Demand is a historical estimate, not a promise. One shared new order is considered, confirmed arrivals are fixed, and shelf and purchase rounding are approximations. Compare projected gains with supplier constraints and real stock before acting.</p></section>
     </main>
   );
 }

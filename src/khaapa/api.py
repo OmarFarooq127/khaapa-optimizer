@@ -4,8 +4,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from .io import validate
 from .cli import run
+from .forecast import forecast_sales
 from .model import build
 from .simplex import solve as simplex_solve
+from .stock_demo import demo_inputs, demo_dates
+from .stock_plan import plan_stock
 
 DEMO_PRODUCTS = [{'product_id': 'chips', 'cost': 2, 'price': 5, 'demand': 10, 'space': 1, 'visible_rate': 1}]
 DEMO_SHOP = {'storage_capacity': 20, 'display_capacity': 20, 'delivery_charge': 1, 'visibility_ratio': 1/3, 'planning_period': 'week'}
@@ -22,6 +25,45 @@ def solve_plan(payload: dict):
             raise HTTPException(422, 'Solver did not find an optimum')
         return result
     except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get('/api/stock/demo/dates')
+def stock_demo_dates():
+    return demo_dates()
+
+
+@app.get('/api/stock/demo')
+def stock_demo(date: str | None = None):
+    try:
+        return demo_inputs(date)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post('/api/stock/plan')
+def solve_stock_plan(payload: dict):
+    try:
+        raw_products = payload.get('products')
+        if not isinstance(raw_products, list) or not all(isinstance(p, dict) for p in raw_products):
+            raise ValueError('Products must be a list of product records')
+        # The weekly planner uses the same catalog validation. The daily planner
+        # takes all demand estimates from sales history.
+        products, shop = validate([{**p, 'demand': 0} for p in raw_products], payload.get('shop', {}))
+        history = payload.get('history', [])
+        stock = payload.get('stock', {})
+        incoming = payload.get('incoming')
+        if not isinstance(history, list):
+            raise ValueError('Sales history must be a list of daily records')
+        if not isinstance(stock, dict):
+            raise ValueError('Current stock must contain item counts by product ID')
+        if incoming is not None and (not isinstance(incoming, dict) or not isinstance(incoming.get('packs'), dict)):
+            raise ValueError('Confirmed delivery must include a day and pack counts by product ID')
+        forecast = forecast_sales(products, history, payload.get('as_of'))
+        daily = {row['product_id']: row['daily'] for row in forecast['products']}
+        plans = plan_stock(products, shop, stock, daily, payload.get('lead_time'), incoming)
+        return {'forecast': forecast, **plans}
+    except (ValueError, TypeError, KeyError, OverflowError) as exc:
         raise HTTPException(422, str(exc)) from exc
 
 @app.get('/api/demo/simplex')

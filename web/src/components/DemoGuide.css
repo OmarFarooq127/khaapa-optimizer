@@ -1,0 +1,119 @@
+body:has(.demo-guide) {
+  --demo-header-height: 77px;
+  --demo-scroll-offset: 198px;
+}
+
+.demo-intro {
+  width: min(1152px, calc(100% - 48px));
+  margin: 1.5rem auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--violet-soft);
+  border-radius: 12px;
+}
+
+.demo-intro h1 {
+  margin: 0 0 .55rem;
+  font-size: clamp(1.8rem, 4vw, 2.75rem);
+}
+
+.demo-intro p {
+  max-width: 68ch;
+  margin-bottom: 1rem;
+}
+
+.demo-guide {
+  position: sticky;
+  top: var(--demo-header-height);
+  z-index: 30;
+  background: var(--paper);
+  border-block: 1px solid var(--line);
+}
+
+.demo-guide-inner {
+  max-width: 1200px;
+  margin: auto;
+  padding: .55rem 1.5rem;
+}
+
+.demo-guide-steps,
+.demo-guide-controls,
+.demo-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.demo-intro button,
+.demo-guide button {
+  cursor: pointer;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--violet);
+  border-radius: 6px;
+  padding: .3rem .55rem;
+  font: inherit;
+  font-size: .9rem;
+}
+
+.demo-guide button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.demo-guide-steps button[aria-current='step'],
+.demo-guide button.demo-primary,
+.demo-intro button.demo-primary {
+  background: var(--violet);
+  color: #fff;
+  border-color: var(--violet);
+}
+
+.demo-guide-current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  margin-top: .45rem;
+}
+
+.demo-guide-current p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: .9rem;
+}
+
+body:has(.demo-guide) :is(#daily-inputs, #forecast, #timing, #buy, #place, #sample-timeline, #lab-timing, #simplex, #demo-start, #model, #validation, #whole-packs, #shop-inputs, #order-ticket, #what-if) {
+  scroll-margin-top: var(--demo-scroll-offset);
+}
+
+@media (max-width: 760px) {
+  body:has(.demo-guide) {
+    --demo-header-height: 65px;
+    --demo-scroll-offset: 224px;
+  }
+
+  .demo-guide-inner {
+    padding-inline: .75rem;
+  }
+
+  .demo-guide-steps {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: .2rem;
+  }
+
+  .demo-guide-steps button {
+    flex: none;
+  }
+
+  .demo-guide-current {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 520px) {
+  body:has(.demo-guide) {
+    --demo-header-height: 86px;
+    --demo-scroll-offset: 231px;
+  }
+}

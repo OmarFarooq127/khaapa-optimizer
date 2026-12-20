@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { FlaskConical, Store } from 'lucide-react';
+import { CalendarDays, FlaskConical, Store } from 'lucide-react';
 import demoProducts from './data/demo-products.json';
 import demoShop from './data/demo-shop.json';
 import logoUrl from './assets/khaapa-logo.png';
 import Planner from './components/Planner';
+import DemoGuide from './components/DemoGuide';
+import DailyPlanner from './components/DailyPlanner';
+import type { DailyResult } from './components/DailyPlanner';
 import ModelLab from './components/ModelLab';
 import ProductEditor, { type EditorState } from './components/ProductEditor';
 import CatalogPicker from './components/CatalogPicker';
@@ -21,10 +24,10 @@ import {
 } from './lib/api';
 import type { PlanMode, Product, Shop, SolveResult, SolveStatus } from './types';
 
-type View = 'planner' | 'lab';
+type View = 'daily' | 'planner' | 'lab';
 
 const STORAGE_KEY = 'khaapa-inputs-v2';
-const MODEL_SECTIONS = new Set(['#model', '#simplex', '#whole-packs', '#validation']);
+const MODEL_SECTIONS = new Set(['#model', '#lab-timing', '#simplex', '#whole-packs', '#validation']);
 
 type SavedData = { products: Product[]; shop: Shop };
 
@@ -79,7 +82,7 @@ function readSaved(): SavedData | null {
 
 function readView(): View {
   const hash = window.location.hash;
-  return hash === '#model-lab' || MODEL_SECTIONS.has(hash) ? 'lab' : 'planner';
+  return hash === '#model-lab' || MODEL_SECTIONS.has(hash) ? 'lab' : ['#weekly', '#shop-inputs', '#order-ticket', '#what-if'].includes(hash) ? 'planner' : 'daily';
 }
 
 export default function App() {
@@ -88,11 +91,13 @@ export default function App() {
   const [products, setProducts] = useState<Product[]>(initial.products);
   const [shop, setShop] = useState<Shop>(initial.shop);
   const [result, setResult] = useState<SolveResult | null>(null);
+  const [dailyResult, setDailyResult] = useState<DailyResult | null>(null);
   const [status, setStatus] = useState<SolveStatus>('loading');
   const [solveError, setSolveError] = useState('');
   const [nonce, setNonce] = useState(0);
   const [mode, setMode] = useState<PlanMode>('whole');
   const [view, setView] = useState<View>(readView);
+  const [guideHash, setGuideHash] = useState(window.location.hash);
   const [editor, setEditor] = useState<EditorState>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [importError, setImportError] = useState('');
@@ -145,30 +150,54 @@ export default function App() {
   }, [products, shop, nonce]);
 
   useEffect(() => {
-    const onHashChange = () => setView(readView());
+    const onHashChange = () => {
+      setView(readView());
+      setGuideHash(window.location.hash);
+    };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   useEffect(() => {
-    const hash = window.location.hash;
-    if (view === 'lab' && MODEL_SECTIONS.has(hash)) {
-      document.getElementById(hash.slice(1))?.scrollIntoView();
+    if (!demoSession && view !== 'lab') return;
+    const id = guideHash.slice(1);
+    if (id === 'weekly' || id === 'model-lab' || id === 'demo-start' || !id) {
+      window.scrollTo({ top: 0 });
+    } else {
+      document.getElementById(id)?.scrollIntoView();
     }
-  }, [view]);
+  }, [demoSession, view, guideHash]);
 
   function changeView(next: View) {
+    if (demoSession) {
+      navigateGuide(next === 'lab' ? 'lab-timing' : next === 'planner' ? 'weekly' : 'daily-inputs');
+      return;
+    }
     setView(next);
+    const nextHash = next === 'lab' ? '#model-lab' : next === 'planner' ? '#weekly' : '';
+    setGuideHash(nextHash);
     try {
       history.replaceState(
         null,
         '',
-        next === 'lab' ? '#model-lab' : `${window.location.pathname}${window.location.search}`,
+        next === 'lab' ? '#model-lab' : next === 'planner' ? '#weekly' : `${window.location.pathname}${window.location.search}`,
       );
     } catch {
       // History updates can be blocked in embedded frames; view state still changes.
     }
     window.scrollTo({ top: 0 });
+  }
+
+  function navigateGuide(id: string) {
+    const hash = `#${id}`;
+    if (hash === guideHash) {
+      if (id === 'weekly' || id === 'demo-start') window.scrollTo({ top: 0 });
+      else document.getElementById(id)?.scrollIntoView();
+      return;
+    }
+    history.pushState(null, '', hash);
+    setGuideHash(hash);
+    setView(readView());
   }
 
   function updateShop(key: keyof Shop, raw: string) {
@@ -264,7 +293,7 @@ export default function App() {
           <button
             type="button"
             className="brand"
-            onClick={() => changeView('planner')}
+            onClick={() => changeView('daily')}
             aria-label="Khaapa order planner — open shop planner"
           >
             <img src={logoUrl} alt="" className="brand-logo" draggable={false} />
@@ -272,6 +301,10 @@ export default function App() {
             <span className="brand-name">Order planner</span>
           </button>
           <nav className="mode-tabs" aria-label="Planner views">
+            <button type="button" className={view === 'daily' ? 'is-active' : ''} aria-current={view === 'daily' ? 'page' : undefined} onClick={() => changeView('daily')}>
+              <CalendarDays size={16} aria-hidden="true" />
+              <span>Daily planner</span>
+            </button>
             <button
               type="button"
               className={view === 'planner' ? 'is-active' : ''}
@@ -279,7 +312,7 @@ export default function App() {
               onClick={() => changeView('planner')}
             >
               <Store size={16} aria-hidden="true" />
-              <span>Shop planner</span>
+              <span>Weekly sandbox</span>
             </button>
             <button
               type="button"
@@ -294,6 +327,16 @@ export default function App() {
         </div>
       </header>
 
+      {demoSession && <DemoGuide hash={guideHash} navigate={navigateGuide} />}
+      <div hidden={view !== 'daily'}>
+        <DailyPlanner
+          onPlanChange={setDailyResult}
+          products={demoSession ? initial.products : products}
+          shop={demoSession ? initial.shop : shop}
+          demoSession={demoSession}
+          onEditCatalog={() => changeView('planner')}
+        />
+      </div>
       {view === 'planner' ? (
         <Planner
           demoSession={demoSession}
@@ -317,16 +360,16 @@ export default function App() {
             if (result) downloadResult(result, type);
           }}
         />
-      ) : (
-        <ModelLab result={result} shop={shop} />
-      )}
+      ) : view === 'lab' ? (
+        <ModelLab dailyResult={dailyResult} />
+      ) : null}
 
       <footer className="site-footer">
         <div className="footer-inner">
           <button
             type="button"
             className="footer-brand"
-            onClick={() => changeView('planner')}
+            onClick={() => changeView('daily')}
             aria-label="Back to Khaapa shop planner"
           >
             <img src={logoUrl} alt="" draggable={false} />
@@ -336,9 +379,9 @@ export default function App() {
           <button
             type="button"
             className="text-link"
-            onClick={() => changeView(view === 'lab' ? 'planner' : 'lab')}
+            onClick={() => changeView(view === 'lab' ? 'daily' : 'lab')}
           >
-            {view === 'lab' ? 'Back to shop planner' : 'How the math works'}
+            {view === 'lab' ? 'Back to daily planner' : 'How the math works'}
           </button>
         </div>
       </footer>

@@ -3087,3 +3087,32 @@ select {
 .trace-table caption { text-align: left; font-weight: 700; padding-bottom: .75rem; }
 .trace-table th, .trace-table td { padding: .75rem; border-bottom: 1px solid #dfd3d5; vertical-align: top; }
 .trace-table thead { background: #f4ebeb; }
+
+@media (max-width: 520px) {
+  .topbar-inner {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px 12px 8px;
+  }
+
+  .brand {
+    flex-basis: 100%;
+    padding: 0;
+  }
+
+  .brand-logo {
+    height: 30px;
+  }
+
+  .mode-tabs {
+    width: 100%;
+  }
+
+  .mode-tabs button {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding: 8px 4px;
+    gap: 4px;
+  }
+}

@@ -10,3 +10,14 @@ dist/
 results/
 web/node_modules/
 web/dist/
+
+# Local MCP and agent tooling
+/.mcp.json
+/.mcp/
+/mcps/
+/.playwright-mcp/
+/.agents/
+/.codex/
+/.claude/skills/
+/skills/
+/.impeccable/
